@@ -8,6 +8,7 @@ export interface InvestmentParams {
 export interface MonthlyData {
   month: number;
   value: number;
+  valueWithoutCompound: number;
   monthlyInterest: number;
   contribution: number;
 }
@@ -113,11 +114,16 @@ export function calculateInvestment(
 
   for (let i = 0; i < months; i++) {
     const monthlyInterest = i > 0 ? total * monthlyInterestRate : 0;
-    total += monthlyContribution + monthlyInterest;
+    total += i > 0 ? monthlyContribution + monthlyInterest : 0;
+
+    const currentMonth = i;
+    const valueWithoutCompound =
+      initialAmount + (i > 0 ? monthlyContribution * currentMonth : 0);
 
     monthlyData.push({
-      month: i + 1,
+      month: currentMonth,
       value: total,
+      valueWithoutCompound,
       monthlyInterest,
       contribution: monthlyContribution,
     });

@@ -9,8 +9,10 @@ import {
 } from "react";
 import type { MultipleInvestmentResult } from "@/services/investment";
 import { calculateInvestments } from "@/utils/api";
+import { monthsToRoundedYears, roundedYearsToMonths } from "@/utils/timePeriod";
 
 export type ChartType = "line" | "bar";
+export type TimePeriodType = "months" | "years";
 
 export interface InvestmentParams {
   id: string;
@@ -33,6 +35,7 @@ interface InvestmentContextValue {
   limitError: string | null;
   focusedInvestmentId: string | null;
   chartType: ChartType;
+  timePeriod: TimePeriodType;
   clearLimitError: () => void;
   addInvestment: (investment: Omit<InvestmentParams, "id">) => boolean;
   updateInvestment: (id: string, investment: Partial<InvestmentParams>) => void;
@@ -42,6 +45,7 @@ interface InvestmentContextValue {
   drawChart: () => Promise<void>;
   clearInvestments: () => void;
   setChartType: (type: ChartType) => void;
+  setTimePeriod: (type: TimePeriodType) => void;
 }
 
 const InvestmentContext = createContext<InvestmentContextValue | undefined>(
@@ -101,6 +105,7 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
     () => investments[0]?.id ?? null
   );
   const [chartType, setChartTypeState] = useState<ChartType>("bar");
+  const [timePeriod, setTimePeriodState] = useState<TimePeriodType>("months");
 
   const addInvestment = useCallback(
     (investment: Omit<InvestmentParams, "id">) => {
@@ -174,33 +179,43 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
     setRenderedInvestments(updatedInvestments);
   }, [focusedInvestmentId, investments, removeInvestment]);
 
-  const drawChart = useCallback(async () => {
-    setRenderedInvestments([...investments]);
-    setIsCalculating(true);
-    setCalculationError(null);
+  const drawChart = useCallback(
+    async (updatedTimePeriod?: TimePeriodType) => {
+      setRenderedInvestments([...investments]);
+      setIsCalculating(true);
+      setCalculationError(null);
+      try {
+        const investmentsToCalculate = investments.map((inv) => {
+          // When in years mode, convert months to rounded years then back to months
+          const adjustedMonths =
+            (updatedTimePeriod ?? timePeriod) === "years"
+              ? roundedYearsToMonths(monthsToRoundedYears(inv.months))
+              : inv.months;
 
-    try {
-      const investmentsToCalculate = investments.map((inv) => ({
-        id: inv.id,
-        months: inv.months,
-        initialAmount: inv.initialAmount,
-        monthlyContribution: inv.monthlyContribution,
-        annualInterestRate: inv.annualInterestRate,
-      }));
+          return {
+            id: inv.id,
+            months: adjustedMonths,
+            initialAmount: inv.initialAmount,
+            monthlyContribution: inv.monthlyContribution,
+            annualInterestRate: inv.annualInterestRate,
+          };
+        });
 
-      const result = await calculateInvestments(investmentsToCalculate);
-      setCalculatedData(result);
-    } catch (error) {
-      setCalculationError(
-        error instanceof Error
-          ? error.message
-          : "Failed to calculate investments"
-      );
-      setCalculatedData(null);
-    } finally {
-      setIsCalculating(false);
-    }
-  }, [investments]);
+        const result = await calculateInvestments(investmentsToCalculate);
+        setCalculatedData(result);
+      } catch (error) {
+        setCalculationError(
+          error instanceof Error
+            ? error.message
+            : "Failed to calculate investments"
+        );
+        setCalculatedData(null);
+      } finally {
+        setIsCalculating(false);
+      }
+    },
+    [investments, timePeriod]
+  );
 
   const clearInvestments = useCallback(() => {
     setInvestments([]);
@@ -211,6 +226,15 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
     (type: ChartType) => {
       setChartTypeState(type);
       drawChart();
+    },
+    [drawChart]
+  );
+
+  const setTimePeriod = useCallback(
+    (type: TimePeriodType) => {
+      setTimePeriodState(type);
+      // As we are using the time period to draw the chart, we need to pass the updated value to ensure consistency
+      drawChart(type);
     },
     [drawChart]
   );
@@ -232,6 +256,7 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
       limitError,
       focusedInvestmentId,
       chartType,
+      timePeriod,
       clearLimitError,
       addInvestment,
       updateInvestment,
@@ -241,6 +266,7 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
       drawChart,
       clearInvestments,
       setChartType,
+      setTimePeriod,
     }),
     [
       investments,
@@ -252,6 +278,7 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
       limitError,
       focusedInvestmentId,
       chartType,
+      timePeriod,
       clearLimitError,
       addInvestment,
       updateInvestment,
@@ -261,6 +288,7 @@ export const InvestmentProvider = ({ children }: { children: ReactNode }) => {
       drawChart,
       clearInvestments,
       setChartType,
+      setTimePeriod,
     ]
   );
 

@@ -1,6 +1,4 @@
 "use client";
-import { Button } from "amvasdev-ui";
-import { Plus } from "lucide-react";
 import { useMemo } from "react";
 import {
   BarChart,
@@ -15,15 +13,11 @@ import {
   ResponsiveContainer,
   LabelList,
 } from "recharts";
-import { INVESTMENT_CONTROLS_ID } from "@/constants/sections";
 import { useDevice } from "@/contexts/DeviceContext";
 import { useInvestment } from "@/contexts/InvestmentContext";
-import { useSectionScroll } from "@/hooks/useSectionScroll";
-
-interface DataPoint {
-  month: number;
-  [key: string]: number;
-}
+import { monthsToRoundedYears } from "@/utils/timePeriod";
+import CustomTooltip, { DataPoint } from "./CustomTooltip";
+import { CHART_HEIGHT_CLASS } from ".";
 
 interface CustomLabelProps {
   x: number;
@@ -40,28 +34,24 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
-const InvestmentGrowthChart = () => {
-  const {
-    renderedInvestments,
-    chartType,
-    calculatedData,
-    isCalculating,
-    calculationError,
-  } = useInvestment();
+const Chart = () => {
+  const { renderedInvestments, chartType, calculatedData, timePeriod } =
+    useInvestment();
   const { isMobile, isTablet } = useDevice();
-  const scrollToSection = useSectionScroll();
+
+  const showYears = timePeriod === "years";
 
   const chartData = useMemo(() => {
     if (!calculatedData || renderedInvestments.length === 0) {
       return [];
     }
 
-    // Find the maximum months across all investments
     const maxMonths = Math.max(...renderedInvestments.map((inv) => inv.months));
-    const showYears = maxMonths > 36;
-    const maxPeriods = showYears ? Math.ceil(maxMonths / 12) : maxMonths;
+    // When showing years, use the rounding rule to determine max periods
+    const maxPeriods = showYears
+      ? monthsToRoundedYears(maxMonths)
+      : maxMonths;
 
-    // Build chart data from API response
     const data: DataPoint[] = [];
 
     for (let period = 0; period <= maxPeriods; period++) {
@@ -70,16 +60,37 @@ const InvestmentGrowthChart = () => {
 
       renderedInvestments.forEach((investment) => {
         const investmentData = calculatedData.investments[investment.id];
-        if (investmentData && investmentData.monthlyData[month]) {
-          dataPoint[investment.id] = investmentData.monthlyData[month].value;
-        } else if (investmentData) {
-          // Use last available value if month exceeds investment period
-          const lastMonth = Math.min(
+        // When showing years, determine the rounded year limit for this investment
+        const investmentMaxMonth = showYears
+          ? monthsToRoundedYears(investment.months) * 12
+          : investment.months;
+
+        if (month <= investmentMaxMonth) {
+          // Use actual data if within the investment's adjusted range
+          const dataMonth = Math.min(
             month,
+            (investmentData?.monthlyData.length ?? 1) - 1
+          );
+          const monthData = investmentData?.monthlyData[dataMonth];
+          if (monthData) {
+            dataPoint[investment.id] = monthData.value;
+            dataPoint[`${investment.id}_meta`] = {
+              value: monthData.value,
+              valueWithoutCompound: monthData.valueWithoutCompound,
+            };
+          }
+        } else if (investmentData) {
+          // Use the last value at the rounded year limit
+          const lastMonth = Math.min(
+            investmentMaxMonth,
             investmentData.monthlyData.length - 1
           );
-          dataPoint[investment.id] =
-            investmentData.monthlyData[lastMonth]?.value || 0;
+          const monthData = investmentData.monthlyData[lastMonth];
+          dataPoint[investment.id] = monthData?.value || 0;
+          dataPoint[`${investment.id}_meta`] = {
+            value: monthData?.value || 0,
+            valueWithoutCompound: monthData?.valueWithoutCompound || 0,
+          };
         }
       });
 
@@ -87,19 +98,17 @@ const InvestmentGrowthChart = () => {
     }
 
     return data;
-  }, [renderedInvestments, calculatedData]);
+  }, [renderedInvestments, calculatedData, showYears]);
 
   const maxMonths = useMemo(
     () => Math.max(...renderedInvestments.map((inv) => inv.months)),
     [renderedInvestments]
   );
 
-  const showYears = maxMonths > 36;
-  const maxPeriods = showYears ? Math.ceil(maxMonths / 12) : maxMonths;
+  const maxPeriods = showYears ? monthsToRoundedYears(maxMonths) : maxMonths;
 
-  // Calculate tick interval based on time period and device
   const getTickInterval = () => {
-    const multiplier = isMobile ? 2 : 1; // Show fewer ticks on mobile
+    const multiplier = isMobile ? 2 : 1;
 
     if (showYears) {
       const years = maxPeriods;
@@ -115,7 +124,6 @@ const InvestmentGrowthChart = () => {
 
   const tickInterval = getTickInterval();
 
-  // Format X-axis tick
   const formatXAxis = (value: number) => {
     if (showYears) {
       const year = Math.floor(value / 12);
@@ -124,15 +132,12 @@ const InvestmentGrowthChart = () => {
     return `${value}`;
   };
 
-  // Custom label formatter for values
   const renderCustomLabel = (props: CustomLabelProps) => {
-    // Hide all value labels on mobile to prevent overlap
     if (isMobile) return null;
 
     const { x, y, value, index } = props;
     const month = chartData[index]?.month || 0;
 
-    // Determine if we should show this label based on interval
     const labelInterval = isTablet ? tickInterval * 2 : tickInterval;
     const shouldShowLabel = showYears
       ? month % (labelInterval * 12) === 0
@@ -154,54 +159,6 @@ const InvestmentGrowthChart = () => {
     );
   };
 
-  if (isCalculating) {
-    return (
-      <div className="w-full h-72 md:h-80 lg:h-96 bg-base-200 rounded-lg flex items-center justify-center">
-        <p className="text-base-content/50 text-center">
-          Calculating investments...
-          <br />
-          <span className="text-sm">Please wait</span>
-        </p>
-      </div>
-    );
-  }
-
-  if (calculationError) {
-    return (
-      <div className="w-full h-72 md:h-80 lg:h-96 bg-error/10 rounded-lg flex items-center justify-center">
-        <p className="text-error text-center">
-          Error calculating investments
-          <br />
-          <span className="text-sm">{calculationError}</span>
-        </p>
-      </div>
-    );
-  }
-
-  if (renderedInvestments.length === 0 || !calculatedData) {
-    return (
-      <div className="w-full h-72 md:h-80 lg:h-96 bg-base-200 rounded-lg flex items-center justify-center flex-col gap-6">
-        <p className="text-base-content/50 text-center h-fit flex-none">
-          No investments to display
-          <br />
-          <span className="text-sm">
-            Add an investment and click <br />
-            &quot;Show Yield Rate&quot;
-          </span>
-        </p>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => scrollToSection(INVESTMENT_CONTROLS_ID)}
-          aria-label="Add investment to chart"
-        >
-          <Plus className="w-4 h-4" />
-          Add Investment
-        </Button>
-      </div>
-    );
-  }
-
   const commonAxisProps = {
     xAxis: {
       dataKey: "month",
@@ -221,7 +178,7 @@ const InvestmentGrowthChart = () => {
       tickFormatter: formatCurrency,
       tick: { fontSize: isMobile ? 9 : isTablet ? 11 : 12 },
       label: isMobile
-        ? undefined // Hide Y-axis label on mobile to save space
+        ? undefined
         : {
             value: "Value ($)",
             angle: -90,
@@ -233,28 +190,22 @@ const InvestmentGrowthChart = () => {
           },
     },
     tooltip: {
-      formatter: (value: number) => formatCurrency(value),
-      labelFormatter: (label: string | number) => `Month ${label}`,
-      contentStyle: {
-        backgroundColor: "oklch(95% 0.03 240)",
-        borderRadius: "0.5rem",
-        wrapperStyle: {
-          background: "#000",
-        },
-      },
+      content: <CustomTooltip showYears={showYears} />,
     },
   };
 
-  // Responsive chart margins - minimize left space on mobile
   const chartMargins = isMobile
     ? { top: 5, right: 10, left: 15, bottom: 5 }
     : isTablet
-    ? { top: 5, right: 20, left: 50, bottom: 5 }
-    : { top: 5, right: 30, left: 70, bottom: 5 };
+      ? { top: 5, right: 20, left: 50, bottom: 5 }
+      : { top: 5, right: 30, left: 70, bottom: 5 };
+
+  // Height values matching CHART_HEIGHT_CLASS: h-72 (288px), md:h-80 (320px), lg:h-96 (384px)
+  const chartHeight = isMobile ? 288 : isTablet ? 320 : 384;
 
   return (
-    <div className="w-full h-72 md:h-80 lg:h-96">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className={CHART_HEIGHT_CLASS}>
+      <ResponsiveContainer width="100%" height={chartHeight}>
         {chartType === "line" ? (
           <LineChart data={chartData} margin={chartMargins}>
             <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
@@ -309,4 +260,4 @@ const InvestmentGrowthChart = () => {
   );
 };
 
-export default InvestmentGrowthChart;
+export default Chart;

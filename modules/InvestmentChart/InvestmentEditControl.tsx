@@ -1,7 +1,8 @@
-import { Input, Select } from "amvasdev-ui";
+import { Input, Select, SelectOption } from "amvasdev-ui";
 import { CircleDollarSign, Tag, Timer, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InvestmentParams, useInvestment } from "@/contexts/InvestmentContext";
+import { monthsToRoundedYears } from "@/utils/timePeriod";
 import {
   validateMonths,
   validateNonEmpty,
@@ -9,12 +10,12 @@ import {
 } from "@/utils/validations";
 
 const COLOR_MAP: Record<string, string> = {
-  primary: "#3b82f6",
-  secondary: "#8b5cf6",
-  accent: "#ec4899",
-  success: "#10b981",
-  warning: "#f59e0b",
-  error: "#ef4444",
+  primary: "oklch(55% 0.3 240)",
+  secondary: "oklch(70% 0.25 200)",
+  accent: "oklch(65% 0.25 160)",
+  success: "oklch(65% 0.25 140)",
+  warning: "oklch(80% 0.25 80)",
+  error: "oklch(65% 0.3 30)",
 };
 
 interface InvestmentEditControlProps {
@@ -23,17 +24,29 @@ interface InvestmentEditControlProps {
   onValidationChange?: (id: string, isValid: boolean) => void;
 }
 
-const COLOR_OPTIONS = Object.keys(COLOR_MAP).map((colorKey) => ({
-  id: colorKey,
-  text: colorKey,
-}));
+const COLOR_OPTIONS: SelectOption[] = Object.keys(COLOR_MAP).map(
+  (colorKey) => ({
+    id: colorKey,
+    text: colorKey,
+    customContent: (
+      <span className="w-full flex items-center gap-2 justify-between">
+        {colorKey}
+        <span
+          className="size-4 rounded-sm"
+          style={{ backgroundColor: COLOR_MAP[colorKey] }}
+        />
+      </span>
+    ),
+  })
+);
 
 const InvestmentEditControl = ({
   onChange,
   investment,
   onValidationChange,
 }: InvestmentEditControlProps) => {
-  const { clearLimitError } = useInvestment();
+  const { clearLimitError, timePeriod } = useInvestment();
+  const isYears = timePeriod === "years";
   const [errors, setErrors] = useState({
     label: "",
     months: "",
@@ -102,14 +115,23 @@ const InvestmentEditControl = ({
           errorMessage={errors.label}
         />
         <Input
-          label="Time period (months)"
+          label={`Time period (${isYears ? "years" : "months"})`}
           type="number"
           id={`investment-months-${investment.id}`}
-          value={investment.months}
+          value={
+            isYears
+              ? monthsToRoundedYears(investment.months)
+              : investment.months
+          }
           onChange={(e) => {
             const value = e.currentTarget.value;
+            const numValue = value ? Number(value) : undefined;
             onChange(investment.id, {
-              months: value ? Number(value ?? 1) : undefined,
+              months: numValue
+                ? isYears
+                  ? numValue * 12
+                  : numValue
+                : undefined,
             });
           }}
           onBlur={handleMonthsBlur}
