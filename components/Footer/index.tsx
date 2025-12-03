@@ -14,9 +14,9 @@ const Footer = () => (
             target="_blank"
             rel="noopener noreferrer"
             className="link link-primary font-medium"
-            aria-label="Visit amvasdev website"
+            aria-label="Visit Amaury Vasquez's website"
           >
-            amvasdev
+            Amaury Vasquez
           </Link>
         </p>
       </div>

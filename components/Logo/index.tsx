@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { TrendingUp } from "lucide-react";
+import { ChartNoAxesCombinedIcon } from "lucide-react";
 
 type LogoSize = "sm" | "md" | "lg";
 
@@ -37,7 +37,7 @@ const Logo = ({ size = "md", isHeading = false, className }: LogoProps) => {
       )}
       translate="no"
     >
-      <TrendingUp className={clsx(icon, "text-primary")} />
+      <ChartNoAxesCombinedIcon className={clsx(icon, "text-primary")} />
       YieldRate
     </Tag>
   );

@@ -1,4 +1,3 @@
-"use client";
 import { SECTION_IDS } from "@/constants/sections";
 import InvestmentChart from "@/modules/InvestmentChart";
 import GettingStarted from "./GettingStarted";

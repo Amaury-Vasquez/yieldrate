@@ -5,6 +5,13 @@ import "amvasdev-ui/dist/index.css";
 import "./globals.css";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import {
+  DESCRIPTION,
+  KEYWORDS,
+  SITE_CREATOR,
+  SITE_URL,
+  TITLE,
+} from "@/constants/metadata";
 import Provider from "@/providers";
 
 const inter = Inter({
@@ -20,9 +27,29 @@ const robotoMono = Roboto_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "YieldRate - Investment Growth Visualization",
-  description:
-    "Explore how your investments grow over time with interactive charts and compound interest calculations",
+  title: TITLE,
+  description: DESCRIPTION,
+  keywords: KEYWORDS,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [
+      {
+        url: "/yieldrate.svg",
+        width: 1200,
+        height: 630,
+        alt: "YieldRate - Investment Growth Visualization",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/yieldrate.svg"],
+  },
+  creator: SITE_CREATOR,
+  metadataBase: SITE_URL,
 };
 
 export default function RootLayout({
