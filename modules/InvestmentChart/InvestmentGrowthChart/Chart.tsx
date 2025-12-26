@@ -53,6 +53,8 @@ const Chart = () => {
       : maxMonths;
 
     const data: DataPoint[] = [];
+    // Track previous compound gains for each investment
+    const previousCompoundGains: Record<string, number> = {};
 
     for (let period = 0; period <= maxPeriods; period++) {
       const month = showYears ? period * 12 : period;
@@ -73,11 +75,15 @@ const Chart = () => {
           );
           const monthData = investmentData?.monthlyData[dataMonth];
           if (monthData) {
+            const currentCompoundGain =
+              monthData.value - monthData.valueWithoutCompound;
             dataPoint[investment.id] = monthData.value;
             dataPoint[`${investment.id}_meta`] = {
               value: monthData.value,
               valueWithoutCompound: monthData.valueWithoutCompound,
+              previousCompoundGain: previousCompoundGains[investment.id] ?? 0,
             };
+            previousCompoundGains[investment.id] = currentCompoundGain;
           }
         } else if (investmentData) {
           // Use the last value at the rounded year limit
@@ -86,11 +92,15 @@ const Chart = () => {
             investmentData.monthlyData.length - 1
           );
           const monthData = investmentData.monthlyData[lastMonth];
+          const currentCompoundGain =
+            (monthData?.value || 0) - (monthData?.valueWithoutCompound || 0);
           dataPoint[investment.id] = monthData?.value || 0;
           dataPoint[`${investment.id}_meta`] = {
             value: monthData?.value || 0,
             valueWithoutCompound: monthData?.valueWithoutCompound || 0,
+            previousCompoundGain: previousCompoundGains[investment.id] ?? 0,
           };
+          previousCompoundGains[investment.id] = currentCompoundGain;
         }
       });
 

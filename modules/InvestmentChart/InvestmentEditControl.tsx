@@ -156,7 +156,7 @@ const InvestmentEditControl = ({
         <Input
           label="Monthly contribution ($)"
           type="number"
-          min="1"
+          min="0"
           id={`investment-monthly-contribution-${investment.id}`}
           value={investment.monthlyContribution}
           onChange={(e) => {

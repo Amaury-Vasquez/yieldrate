@@ -1,6 +1,7 @@
 export interface DataPointMeta {
   value: number;
   valueWithoutCompound: number;
+  previousCompoundGain: number;
 }
 
 export interface DataPoint {
@@ -95,6 +96,16 @@ const CustomTooltip = ({
                       +{formatCurrency(compoundGain)}
                     </span>
                   </p>
+                  {compoundGain - meta.previousCompoundGain > 0 && (
+                    <p>
+                      <span className="text-base-content/70">
+                        {showYears ? "Annual gain" : "Monthly gain"}:
+                      </span>{" "}
+                      <span className="font-medium text-success">
+                        +{formatCurrency(compoundGain - meta.previousCompoundGain)}
+                      </span>
+                    </p>
+                  )}
                 </>
               )}
             </div>
