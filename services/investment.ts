@@ -112,7 +112,7 @@ export function calculateInvestment(
 
   const monthlyData: MonthlyData[] = [];
 
-  for (let i = 0; i < months; i++) {
+  for (let i = 0; i <= months; i++) {
     const monthlyInterest = i > 0 ? total * monthlyInterestRate : 0;
     total += i > 0 ? monthlyContribution + monthlyInterest : 0;
 

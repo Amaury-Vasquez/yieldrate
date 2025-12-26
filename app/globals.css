@@ -8,6 +8,13 @@
   --font-mono: var(--font-roboto-mono);
 }
 
+@utility min-h-content {
+  min-height: calc(100svh - 15.33rem);
+  @media (min-width: 768px) {
+    min-height: calc(100svh - 9.25rem);
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
